@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Image Classification Assignments Report</title>
+<style>
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; line-height: 1.5; margin: 2.2cm; font-size: 11.5pt; }
+  h1 { font-size: 20pt; margin-bottom: 0.1em; }
+  h2 { font-size: 15pt; border-bottom: 2px solid #333; padding-bottom: 4px; margin-top: 1.6em; }
+  h3 { font-size: 12.5pt; margin-top: 1.3em; }
+  .subtitle { color: #555; margin-top: 0; font-size: 11pt; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 10pt; }
+  th, td { border: 1px solid #999; padding: 5px 8px; text-align: center; }
+  th { background: #eee; }
+  .best { font-weight: bold; background: #e8f3e8; }
+  img.fig { max-width: 100%; display: block; margin: 0.6em auto; border: 1px solid #ccc; }
+  img.grid { max-width: 100%; display: block; margin: 0.4em auto; }
+  .caption { text-align: center; font-size: 9.5pt; color: #555; margin-bottom: 1em; }
+  .section-note { background: #f6f6f6; border-left: 3px solid #999; padding: 0.6em 1em; font-size: 10pt; margin: 1em 0; }
+  code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
+  .meta { font-size: 10.5pt; color: #444; }
+  hr { border: none; border-top: 1px solid #ccc; margin: 2em 0; }
+</style>
+</head>
+<body>
+
+<h1>Image Classification on Pizza / Steak / Sushi</h1>
+<p class="subtitle">Assignment 1 (Dense SIFT + Bag-of-Visual-Words + Linear SVM) and Assignment 2 (Pretrained CNN Encodings + Linear SVM)</p>
+<p class="meta"><b>Name:</b> Eman Ali Khan &nbsp;|&nbsp; <b>Roll Number:</b> 23P-0022</p>
+
+<hr>
+
+<h2>1. Dataset</h2>
+<p>The provided dataset contains 300 RGB images (512x512) split across 3 classes: <code>pizza</code>, <code>steak</code>,
+<code>sushi</code>. As instructed, the given <code>train/</code> (225 images) and <code>test/</code> (75 images) folders
+were recombined into a single pool of 300 images, and all evaluation below uses
+<b>RepeatedStratifiedKFold cross-validation (5 folds x 10 repeats = 50 train/test splits)</b> instead of the original
+fixed split, so every reported number is a mean ± standard deviation over 50 independent evaluations.</p>
+
+<h2>2. Assignment 1 — Dense SIFT + Bag-of-Visual-Words + Linear SVM</h2>
+
+<h3>2.1 Methodology</h3>
+<p>Dense SIFT descriptors were extracted on a fixed 16-pixel grid over each image (resized to 256x256), producing 256
+128-dimensional descriptors per image. For each visual-vocabulary size <b>K ∈ {10, 50, 100, 200, 400}</b>, a vocabulary
+was built with <code>MiniBatchKMeans(K)</code> over descriptors pooled from the entire image set. Vocabulary construction
+is unsupervised (it never sees class labels), so building it once over the full pool does not leak test-set information —
+conceptually the same as treating it as a fixed feature extractor, exactly as the frozen pretrained CNN backbones are
+used in Assignment 2. Each image was then encoded as an L2-normalized K-bin histogram of visual-word occurrences
+(Bag-of-Visual-Words), and a <b>Linear SVM</b> was trained and evaluated on top of this representation.</p>
+
+<h3>2.2 Results across vocabulary sizes</h3>
+<table>
+<tr><th>K</th><th>Accuracy</th><th>Precision (macro)</th><th>Recall (macro)</th><th>F1 (macro)</th></tr>
+<tr><td>10</td><td>0.471 ± 0.054</td><td>0.467 ± 0.059</td><td>0.469 ± 0.054</td><td>0.462 ± 0.055</td></tr>
+<tr><td>50</td><td>0.548 ± 0.064</td><td>0.551 ± 0.067</td><td>0.549 ± 0.064</td><td>0.543 ± 0.065</td></tr>
+<tr><td>100</td><td>0.541 ± 0.060</td><td>0.546 ± 0.061</td><td>0.541 ± 0.060</td><td>0.538 ± 0.060</td></tr>
+<tr><td>200</td><td>0.534 ± 0.047</td><td>0.540 ± 0.050</td><td>0.535 ± 0.047</td><td>0.532 ± 0.046</td></tr>
+<tr class="best"><td>400</td><td>0.602 ± 0.047</td><td>0.607 ± 0.047</td><td>0.602 ± 0.047</td><td>0.599 ± 0.047</td></tr>
+</table>
+<p>Accuracy generally rises with vocabulary size — a larger, finer-grained codebook captures more of the texture and
+shape variation present in the dense SIFT descriptors. <b>K=400</b> gives the best mean accuracy (60.2%) and is used
+below for the confusion matrix and qualitative examples.</p>
+
+<h3>2.3 Confusion matrix (K=400, out-of-fold predictions)</h3>
+<img class="fig" src="assets/confusion_matrix_K400.jpg" style="width:60%">
+<p class="caption">Pizza and sushi are the most confused pair — both are frequently photographed as round, plated
+dishes from directly above, which is consistent with what local SIFT texture statistics alone can distinguish.</p>
+
+<h3>2.4 Top-10 positive / negative examples per class (K=400)</h3>
+<p class="section-note"><b>Positive</b> = true members of a class with the highest SVM decision-function score for that
+class (most confidently correct). <b>Negative</b> = non-members with the highest decision-function score for that class
+(hardest, most confusing false positives).</p>
+
+<h4>Pizza</h4>
+<img class="grid" src="assets/examples_K400_pizza_top10_positive.jpg">
+<img class="grid" src="assets/examples_K400_pizza_top10_negative.jpg">
+<h4>Steak</h4>
+<img class="grid" src="assets/examples_K400_steak_top10_positive.jpg">
+<img class="grid" src="assets/examples_K400_steak_top10_negative.jpg">
+<h4>Sushi</h4>
+<img class="grid" src="assets/examples_K400_sushi_top10_positive.jpg">
+<img class="grid" src="assets/examples_K400_sushi_top10_negative.jpg">
+
+<h2>3. Assignment 2 — Pretrained CNN Image Encodings + Linear SVM</h2>
+
+<h3>3.1 Methodology</h3>
+<p>Five ImageNet-pretrained backbones were used as frozen feature extractors (classification head removed, global-pooled
+penultimate features taken as the embedding), loaded via the <a href="https://github.com/huggingface/pytorch-image-models">
+<code>timm</code></a> library with weights mirrored on Hugging Face. As required, every model name encodes its ImageNet
+pretraining scale (1K or 21K):</p>
+<table>
+<tr><th>Model</th><th>Architecture</th><th>Embedding dim.</th><th>Pretraining</th></tr>
+<tr><td><code>resnet50.a1_in1k</code></td><td>ResNet-50</td><td>2048</td><td>ImageNet-1K</td></tr>
+<tr><td><code>efficientnet_b0.ra_in1k</code></td><td>EfficientNet-B0</td><td>1280</td><td>ImageNet-1K</td></tr>
+<tr><td><code>mobilenetv3_large_100.ra_in1k</code></td><td>MobileNetV3-Large</td><td>1280</td><td>ImageNet-1K</td></tr>
+<tr><td><code>convnext_tiny.fb_in22k</code></td><td>ConvNeXt-Tiny</td><td>768</td><td>ImageNet-21K</td></tr>
+<tr><td><code>vit_base_patch16_224.augreg_in21k</code></td><td>ViT-Base/16</td><td>768</td><td>ImageNet-21K</td></tr>
+</table>
+<p>A <b>Linear SVM</b> was trained and evaluated on top of each frozen embedding, using the same
+RepeatedStratifiedKFold (5-fold, 10 repeats) protocol as Assignment 1.</p>
+
+<h3>3.2 Results across models</h3>
+<table>
+<tr><th>Model</th><th>Accuracy</th><th>Precision (macro)</th><th>Recall (macro)</th><th>F1 (macro)</th></tr>
+<tr><td>resnet50.a1_in1k</td><td>0.949 ± 0.025</td><td>0.952 ± 0.023</td><td>0.949 ± 0.025</td><td>0.949 ± 0.025</td></tr>
+<tr><td>efficientnet_b0.ra_in1k</td><td>0.949 ± 0.026</td><td>0.952 ± 0.024</td><td>0.949 ± 0.026</td><td>0.949 ± 0.026</td></tr>
+<tr><td>mobilenetv3_large_100.ra_in1k</td><td>0.957 ± 0.021</td><td>0.959 ± 0.020</td><td>0.957 ± 0.020</td><td>0.957 ± 0.021</td></tr>
+<tr class="best"><td>convnext_tiny.fb_in22k</td><td>0.983 ± 0.016</td><td>0.984 ± 0.015</td><td>0.983 ± 0.015</td><td>0.983 ± 0.016</td></tr>
+<tr><td>vit_base_patch16_224.augreg_in21k</td><td>0.982 ± 0.015</td><td>0.982 ± 0.015</td><td>0.982 ± 0.015</td><td>0.982 ± 0.015</td></tr>
+</table>
+<p>All five frozen pretrained backbones comfortably outperform the Dense SIFT BoVW pipeline (94.9%–98.3% vs. up to
+60.2% accuracy), confirming that ImageNet-pretrained features transfer very well to this small, visually distinct
+3-class food dataset. The two models pretrained on ImageNet-21K (ConvNeXt-Tiny, ViT-Base) slightly edge out the
+ImageNet-1K models, with <b>ConvNeXt-Tiny</b> achieving the best mean accuracy of 98.3%.</p>
+
+<h3>3.3 Confusion matrix (ConvNeXt-Tiny, out-of-fold predictions)</h3>
+<img class="fig" src="assets/confusion_matrix_convnext_tiny.fb_in22k.jpg" style="width:60%">
+<p class="caption">Only 4 of 300 images are misclassified in total — almost all confusion lies at the pizza/steak and
+steak/sushi boundaries, with pizza and sushi (the two classes the SIFT model confused most) essentially perfectly
+separated here.</p>
+
+<h3>3.4 Top-10 positive / negative examples per class (ConvNeXt-Tiny)</h3>
+<h4>Pizza</h4>
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_pizza_top10_positive.jpg">
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_pizza_top10_negative.jpg">
+<h4>Steak</h4>
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_steak_top10_positive.jpg">
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_steak_top10_negative.jpg">
+<h4>Sushi</h4>
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_sushi_top10_positive.jpg">
+<img class="grid" src="assets/examples_convnext_tiny.fb_in22k_sushi_top10_negative.jpg">
+
+<h2>4. Conclusion</h2>
+<p>Pretrained-CNN image encodings clearly outperform hand-crafted Dense SIFT + BoVW features on this task, both in
+mean accuracy and in stability (lower standard deviation) across cross-validation folds. This is expected: the
+pretrained backbones were trained on millions of natural images and already encode high-level semantic features
+relevant to food/object recognition, whereas the SIFT-based BoVW representation only captures local texture
+statistics with no semantic grounding. Among the CNN/ViT backbones tested, ConvNeXt-Tiny (ImageNet-21K) gave the
+best results, narrowly ahead of ViT-Base/16 (ImageNet-21K).</p>
+
+<p class="meta">Code, full results tables (CSV/JSON) and all figures are available in the accompanying GitHub
+repository.</p>
+
+</body>
+</html>
